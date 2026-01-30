@@ -1,0 +1,67 @@
+name: Build Python 3.14.2 x86 32-bit
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Install 32-bit build dependencies
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt update
+          sudo apt install -y build-essential gcc-multilib g++-multilib make \
+          zlib1g-dev libffi-dev libncurses5-dev libgdbm-dev libnss3-dev \
+          libsqlite3-dev libreadline-dev libbz2-dev liblzma-dev libssl-dev \
+          wget curl xz-utils
+
+      - name: Download Python source
+        run: |
+          wget https://www.python.org/ftp/python/3.14.2/Python-3.14.2.tgz
+          tar -xvf Python-3.14.2.tgz
+
+      - name: Configure for x86 32-bit
+        run: |
+          cd Python-3.14.2
+          CFLAGS="-m32" LDFLAGS="-m32" ./configure \
+          --prefix=/opt/python-3.14.2-32bit \
+          --enable-optimizations \
+          --with-lto \
+          --disable-test-modules \
+          --without-ensurepip
+
+      - name: Build
+        run: |
+          cd Python-3.14.2
+          make -j$(nproc)
+
+      - name: Install
+        run: |
+          cd Python-3.14.2
+          make install DESTDIR=$HOME/python-full
+
+      - name: Create lightweight version
+        run: |
+          cp -r $HOME/python-full $HOME/python-light
+          rm -rf $HOME/python-light/usr/local/lib/python3.14/test
+          rm -rf $HOME/python-light/usr/local/lib/python3.14/tkinter
+          rm -rf $HOME/python-light/usr/local/lib/python3.14/idlelib
+
+      - name: Package
+        run: |
+          cd $HOME
+          tar -czf python-3.14.2-x86-32bit-full.tar.gz python-full
+          tar -czf python-3.14.2-x86-32bit-light.tar.gz python-light
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v3
+        with:
+          name: python-3.14.2-x86-32bit
+          path: |
+            python-3.14.2-x86-32bit-full.tar.gz
+            python-3.14.2-x86-32bit-light.tar.gz
